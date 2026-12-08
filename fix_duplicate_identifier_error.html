@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Chronos Enigma — 2D Escape Room</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Creepster&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --bg-dark: #070b14;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            color: #f8fafc;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        .font-display {
+            font-family: 'Cinzel', Georgia, serif;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .font-spooky {
+            font-family: 'Creepster', cursive;
+            letter-spacing: 0.06em;
+        }
+        .scene-container svg {
+            width: 100%;
+            height: 100%;
+            max-width: 1160px;
+            max-height: 78vh;
+            border-radius: 20px;
+            border: 1px solid rgba(251, 191, 36, 0.22);
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), inset 0 0 80px rgba(0, 0, 0, 0.45);
+        }
+        /* Stable SVG hotspot hover without shifting bounding boxes */
+        .hotspot {
+            cursor: pointer;
+        }
+        .hotspot .hotspot-tag {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+        }
+        .hotspot:hover .hotspot-tag {
+            opacity: 1;
+        }
+        .padlock-hotspot {
+            cursor: pointer;
+            transition: filter 0.22s ease;
+        }
+        .padlock-hotspot:hover {
+            filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.95)) brightness(1.15);
+        }
+        .padlock-hotspot .hotspot-tag {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+        }
+        .padlock-hotspot:hover .hotspot-tag {
+            opacity: 1;
+        }
+        @keyframes cluePopIn {
+            0% {
+                opacity: 0;
+                transform: translateY(-10px) scale(0.82);
+            }
+            70% {
+                transform: translateY(2px) scale(1.05);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .clue-badge-enter {
+            animation: cluePopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes shakeLock {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake-error {
+            animation: shakeLock 0.38s ease-in-out;
+        }
+        @keyframes dripPulse {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(6px); }
+        }
+        .drip-anim {
+            animation: dripPulse 2.2s ease-in-out infinite;
+        }
+        @keyframes urgentPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+        .timer-urgent {
+            animation: urgentPulse 0.9s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+
+    <!-- ==================== START / INTRO OVERLAY ==================== -->
+    <div id="intro-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4">
+        <div class="max-w-xl w-full rounded-3xl bg-slate-900/95 border border-amber-500/30 p-6 sm:p-8 shadow-2xl text-center">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold tracking-wider uppercase mb-4">
+                <span>4 Chambers • 16 Hard Clues • Real Prize Box</span>
+            </div>
+            <h1 class="font-display text-3xl sm:text-5xl font-extrabold text-amber-400 tracking-wide mb-3">
+                THE CHRONOS ENIGMA
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+                Four rooms stand between you and freedom. Each room has <strong class="text-white">4 tricky clues</strong> that appear in the <strong class="text-amber-300">top-right panel</strong> as you find them. Solve the puzzles to crack each <strong class="text-sky-300">4-digit padlock</strong> before the <strong class="text-rose-300">2:00 timer</strong> runs out!
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-7">
+                <div class="rounded-2xl bg-slate-800/70 border border-slate-700/80 p-3.5">
+                    <div class="text-amber-400 font-bold text-xs uppercase mb-1">2:00 Per Room</div>
+                    <p class="text-xs text-slate-300">Beat a room in under 1 minute for a <span class="text-emerald-300 font-semibold">+30s bonus</span> on the next room.</p>
+                </div>
+                <div class="rounded-2xl bg-slate-800/70 border border-slate-700/80 p-3.5">
+                    <div class="text-sky-400 font-bold text-xs uppercase mb-1">4-Digit Padlock</div>
+                    <p class="text-xs text-slate-300">Clues #1 to #4 map to dials 1 to 4. Read every detail carefully—decoys are everywhere.</p>
+                </div>
+                <div class="rounded-2xl bg-slate-800/70 border border-slate-700/80 p-3.5">
+                    <div class="text-purple-400 font-bold text-xs uppercase mb-1">Prize Box</div>
+                    <p class="text-xs text-slate-300">Unlock each door to pick a prize from the real-life prize box.</p>
+                </div>
+            </div>
+            <button id="start-game-btn" type="button" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold text-base tracking-wide shadow-lg shadow-amber-500/20 transition cursor-pointer">
+                Enter Chamber I
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN GAME WORKSPACE ==================== -->
+    <div id="game-shell" class="relative w-full h-screen flex flex-col justify-between overflow-hidden">
+
+        <!-- TOP BAR: Room Info, Timer, Hint & Sound -->
+        <header class="relative z-20 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2.5 bg-slate-950/85 border-b border-slate-800/90 backdrop-blur-md">
+            <div class="flex items-center gap-3 min-w-0">
+                <div id="room-progress-dots" class="flex items-center gap-1.5"></div>
+                <div class="min-w-0">
+                    <div id="room-badge" class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                        Chamber I of IV
+                    </div>
+                    <h2 id="room-title" class="font-display text-base sm:text-xl font-bold text-white truncate">
+                        The Dusty Study
+                    </h2>
+                </div>
+            </div>
+
+            <!-- Countdown Timer -->
+            <div id="timer-box" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 font-mono-code text-base sm:text-lg font-bold text-emerald-400 shadow-inner">
+                <span>⏱️</span>
+                <span id="timer-display">02:00</span>
+                <span id="bonus-pill" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">+30s</span>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2">
+                <button id="open-lock-btn" type="button" class="px-3 sm:px-4 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-semibold text-xs sm:text-sm transition cursor-pointer">
+                    🔒 Padlock
+                </button>
+                <button id="hint-btn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-semibold text-xs sm:text-sm transition cursor-pointer">
+                    💡 Hint
+                </button>
+                <button id="sound-toggle-btn" type="button" aria-label="Toggle Sound" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm transition cursor-pointer">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- TOP-RIGHT CLUE INVENTORY PANEL -->
+        <aside id="clue-hud" class="fixed top-16 sm:top-20 right-3 sm:right-5 z-30 w-48 sm:w-56 rounded-2xl bg-slate-900/90 border border-slate-700/90 backdrop-blur-md p-3 shadow-2xl">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Found Clues</span>
+                <span id="clue-counter" class="text-xs font-mono-code font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded-md">0 / 4</span>
+            </div>
+            <div id="top-right-clues" class="grid grid-cols-4 gap-1.5">
+                <!-- Populated dynamically -->
+            </div>
+            <p id="clue-hud-helper" class="text-[11px] text-slate-400 mt-2 text-right">
+                Search the chamber.
+            </p>
+        </aside>
+
+        <!-- CENTER 2D SVG ROOM STAGE -->
+        <main id="room-scene" class="scene-container flex-1 w-full flex items-center justify-center px-2 sm:px-6 py-2">
+            <!-- SVG Room Artwork Injected Here -->
+        </main>
+    </div>
+
+    <!-- ==================== CLUE INSPECTION MODAL ==================== -->
+    <div id="clue-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="max-w-lg w-full rounded-3xl bg-slate-900 border border-amber-500/40 p-6 shadow-2xl">
+            <div class="flex items-start justify-between gap-4 mb-4">
+                <div class="flex items-center gap-3">
+                    <div id="modal-clue-icon" class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-2xl">
+                        🕯️
+                    </div>
+                    <div>
+                        <div id="modal-clue-slot" class="text-xs font-mono-code font-bold uppercase tracking-wider text-amber-400">
+                            Clue #1
+                        </div>
+                        <h3 id="modal-clue-title" class="font-display text-xl font-bold text-white">
+                            Clue Title
+                        </h3>
+                    </div>
+                </div>
+                <button id="close-clue-x" type="button" class="text-slate-400 hover:text-white text-xl leading-none px-2 py-1 cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <div id="modal-clue-visual" class="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 mb-4 text-center">
+                <!-- Visual clue puzzle content -->
+            </div>
+
+            <p id="modal-clue-desc" class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+                Clue explanation goes here.
+            </p>
+
+            <div class="flex items-center justify-end pt-3 border-t border-slate-800">
+                <button id="confirm-clue-btn" type="button" class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                    Got It
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4-DIGIT PADLOCK MODAL ==================== -->
+    <div id="lock-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div id="lock-card" class="max-w-md w-full rounded-3xl bg-slate-900 border border-sky-500/40 p-6 shadow-2xl text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-semibold uppercase tracking-wider mb-2">
+                <span>Chamber Door Lock</span>
+            </div>
+            <h3 class="font-display text-2xl font-bold text-white mb-1">Enter 4-Digit Code</h3>
+            <p class="text-xs sm:text-sm text-slate-400 mb-5">
+                Dials 1–4 match Clues #1–#4 in this room.
+            </p>
+
+            <div id="lock-dials" class="grid grid-cols-4 gap-2.5 sm:gap-3 mb-4">
+                <!-- 4 Dials Injected Here -->
+            </div>
+
+            <p id="lock-feedback" class="min-h-[1.25rem] text-xs sm:text-sm font-medium text-rose-400 mb-4"></p>
+
+            <div class="flex items-center justify-between gap-3">
+                <button id="close-lock-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm transition cursor-pointer">
+                    Back to Room
+                </button>
+                <button id="submit-lock-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 font-extrabold text-sm shadow-lg transition cursor-pointer">
+                    Unlock Door
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== REAL-LIFE PRIZE BOX MODAL ==================== -->
+    <div id="prize-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="max-w-lg w-full rounded-3xl bg-slate-900 border border-emerald-400/40 p-6 sm:p-7 shadow-2xl text-center">
+            <div class="text-5xl mb-3">🎁</div>
+            <div id="prize-bonus-banner" class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-2">
+                Door Unlocked!
+            </div>
+            <h3 id="prize-modal-title" class="font-display text-2xl sm:text-3xl font-extrabold text-white mb-2">
+                Chamber Cleared!
+            </h3>
+            <p id="prize-modal-sub" class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+                Go to the <strong class="text-amber-300">prize box in real life</strong> and <strong class="text-emerald-300">pick a prize from the box!</strong>
+            </p>
+
+            <div class="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-4 mb-6">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">Real-Life Prize Box</div>
+                <div class="font-display text-lg sm:text-xl font-bold text-white">
+                    Pick a prize from the box!
+                </div>
+            </div>
+
+            <button id="next-room-btn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold text-base tracking-wide shadow-lg transition cursor-pointer">
+                Continue to Next Chamber →
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== YEAR 7 FRIENDLY DRIPPY GAME OVER MODAL ==================== -->
+    <div id="gameover-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="max-w-md w-full rounded-3xl bg-slate-900 border-2 border-red-600/60 p-6 sm:p-7 shadow-2xl text-center relative overflow-hidden">
+            <!-- Cartoonish Blood Drips SVG -->
+            <svg viewBox="0 0 400 70" class="w-full h-14 mx-auto mb-1 drip-anim" aria-hidden="true">
+                <rect x="0" y="0" width="400" height="14" rx="7" fill="#dc2626" />
+                <path d="M45 12 Q45 56 38 62 Q31 56 31 12 Z" fill="#dc2626" />
+                <path d="M115 12 Q115 44 109 49 Q103 44 103 12 Z" fill="#ef4444" />
+                <path d="M200 12 Q200 64 192 69 Q184 64 184 12 Z" fill="#dc2626" />
+                <path d="M285 12 Q285 48 279 53 Q273 48 273 12 Z" fill="#ef4444" />
+                <path d="M352 12 Q352 58 345 64 Q338 58 338 12 Z" fill="#dc2626" />
+            </svg>
+
+            <h2 class="font-spooky text-5xl sm:text-6xl text-red-500 drop-shadow-[0_4px_12px_rgba(220,38,38,0.55)] mb-2">
+                GAME OVER
+            </h2>
+            <p class="text-slate-300 text-sm sm:text-base mb-6">
+                Time ran out in <span id="gameover-room-name" class="text-red-300 font-semibold">this chamber</span>! Don't worry—shake it off and try again.
+            </p>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="retry-room-btn" type="button" class="flex-1 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm tracking-wide shadow-lg transition cursor-pointer">
+                    Retry Chamber (2:00)
+                </button>
+                <button id="restart-all-btn" type="button" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition cursor-pointer">
+                    Start From Room 1
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== VICTORY MODAL ==================== -->
+    <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="max-w-lg w-full rounded-3xl bg-slate-900 border border-amber-400/50 p-6 sm:p-8 shadow-2xl text-center">
+            <div class="text-5xl mb-3">🏆</div>
+            <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-amber-400 mb-2">
+                YOU ESCAPED ALL 4 ROOMS!
+            </h2>
+            <p class="text-slate-300 text-sm sm:text-base mb-5">
+                Every padlock is cracked and all 16 tricky clues have been solved. Don't forget to <strong class="text-amber-300">pick a prize from the box!</strong>
+            </p>
+            <div class="grid grid-cols-2 gap-3 mb-6 text-left">
+                <div class="rounded-2xl bg-slate-800/80 border border-slate-700 p-3.5">
+                    <div class="text-xs text-slate-400">Speed Bonuses Earned</div>
+                    <div id="stat-bonuses" class="font-mono-code text-xl font-bold text-emerald-400">0</div>
+                </div>
+                <div class="rounded-2xl bg-slate-800/80 border border-slate-700 p-3.5">
+                    <div class="text-xs text-slate-400">Hints Used</div>
+                    <div id="stat-hints" class="font-mono-code text-xl font-bold text-amber-300">0</div>
+                </div>
+            </div>
+            <button id="play-again-btn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold text-base transition cursor-pointer">
+                Play Again
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== HINT MODAL ==================== -->
+    <div id="hint-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="max-w-md w-full rounded-3xl bg-slate-900 border border-amber-400/40 p-6 shadow-2xl">
+            <div class="flex items-center gap-2.5 text-amber-300 font-display font-bold text-lg mb-2">
+                <span>💡</span>
+                <span>Room Hint</span>
+            </div>
+            <p id="hint-modal-text" class="text-slate-300 text-sm leading-relaxed mb-5"></p>
+            <button id="close-hint-btn" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                Got It
+            </button>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        /**
+         * ============================================================================
+         * SOUND EFFECTS (WEB AUDIO API - NO EXTERNAL FILES NEEDED)
+         * ============================================================================
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            ensureCtx() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.ctx = new AudioContext();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+            playTone(freq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
+                if (this.muted) return;
+                try {
+                    this.ensureCtx();
+                    if (!this.ctx) return;
+                    const now = this.ctx.currentTime + delay;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(gainVal, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (_) {}
+            }
+            click() {
+                this.playTone(540, 0.06, 'triangle', 0.06);
+            }
+            clueFound() {
+                this.playTone(523.25, 0.12, 'triangle', 0.08, 0);
+                this.playTone(659.25, 0.12, 'triangle', 0.08, 0.09);
+                this.playTone(783.99, 0.2, 'sine', 0.09, 0.18);
+            }
+            error() {
+                this.playTone(190, 0.16, 'sawtooth', 0.07, 0);
+                this.playTone(150, 0.22, 'sawtooth', 0.07, 0.12);
+            }
+            unlock() {
+                this.playTone(440, 0.12, 'triangle', 0.09, 0);
+                this.playTone(554.37, 0.12, 'triangle', 0.09, 0.1);
+                this.playTone(659.25, 0.12, 'triangle', 0.09, 0.2);
+                this.playTone(880, 0.32, 'sine', 0.1, 0.3);
+            }
+            gameOver() {
+                this.playTone(293.66, 0.22, 'sawtooth', 0.08, 0);
+                this.playTone(261.63, 0.22, 'sawtooth', 0.08, 0.2);
+                this.playTone(220.00, 0.22, 'sawtooth', 0.08, 0.4);
+                this.playTone(174.61, 0.45, 'sawtooth', 0.09, 0.6);
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        /**
+         * ============================================================================
+         * 4 ROOMS & 16 HARD CLUES DATA
+         * Code 1: 8453
+         * Code 2: 7694
+         * Code 3: 5948
+         * Code 4: 9376
+         * ============================================================================
+         */
+        const BASE_ROOM_TIME = 120; // 2:00 in seconds
+        const SPEED_BONUS_THRESHOLD = 60; // Beat room with > 01:00 left (< 1 min elapsed)
+        const SPEED_BONUS_SECONDS = 30;
+
+        const ROOMS = [
+            {
+                id: 1,
+                badge: "Chamber I of IV",
+                title: "The Dusty Study",
+                code: "8453",
+                clues: [
+                    {
+                        id: "r1c1",
+                        icon: "🕯️",
+                        shortName: "Candles",
+                        title: "The Candelabra Ledger",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>Started with fourteen candles in the study.</div>
+                                <div>Blown out by wind: three</div>
+                                <div>Wax melted away completely: two</div>
+                                <div>Lit again by a draft: one (but two of the remaining ones snuffed out)</div>
+                                <div class="text-amber-300 font-bold pt-1">How many candles are burning right now?</div>
+                            </div>
+                        `,
+                        description: "Track every change carefully on the candelabra note. Only candles that are actually lit at the end count."
+                    },
+                    {
+                        id: "r1c2",
+                        icon: "📚",
+                        shortName: "Bookshelf",
+                        title: "The Shelved Volumes",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>Shelf A: some Crimson, three Blue, two Green</div>
+                                <div>Shelf B: a couple Crimson, five Blue, one Green</div>
+                                <div>Shelf C: several Crimson, one Blue, six Green</div>
+                                <div class="text-amber-300 font-bold pt-1">Count the crimson books across the shelves, then divide by three.</div>
+                            </div>
+                        `,
+                        description: "Do not stop at counting the crimson spines—follow the final division instruction at the bottom of the note."
+                    },
+                    {
+                        id: "r1c3",
+                        icon: "🕰️",
+                        shortName: "Clock",
+                        title: "The Grandfather Clock",
+                        visualHTML: `
+                            <div class="font-mono-code text-2xl sm:text-3xl font-bold text-amber-400 tracking-wider mb-2">
+                                XIV : XXV
+                            </div>
+                            <div class="font-mono-code text-xs sm:text-sm text-slate-200 space-y-1">
+                                <div>Top dial shows XIV, lower dial shows XXV.</div>
+                                <div class="text-amber-300 font-bold pt-1">Subtract nine from the Roman numeral on the top dial.</div>
+                            </div>
+                        `,
+                        description: "Convert the Roman numeral on the top dial into a normal number first, then subtract nine."
+                    },
+                    {
+                        id: "r1c4",
+                        icon: "📜",
+                        shortName: "Parchment",
+                        title: "Vance's Cipher Note",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>"Multiply the corners of a square by three,</div>
+                                <div>then subtract the sides of a triangle,</div>
+                                <div>and finally divide by three."</div>
+                            </div>
+                        `,
+                        description: "Use your geometry knowledge: a square has four corners and a triangle has three sides. Do the steps in order."
+                    }
+                ],
+                renderSVG: (discovered) => `
+                    <svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <radialGradient id="studyGlow" cx="50%" cy="40%" r="68%">
+                                <stop offset="0%" stop-color="#4a3118" />
+                                <stop offset="58%" stop-color="#1b120b" />
+                                <stop offset="100%" stop-color="#070504" />
+                            </radialGradient>
+                            <linearGradient id="floorWood" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#2b1c12" />
+                                <stop offset="100%" stop-color="#120b07" />
+                            </linearGradient>
+                            <linearGradient id="goldTrim" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#fde68a" />
+                                <stop offset="50%" stop-color="#d97706" />
+                                <stop offset="100%" stop-color="#78350f" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Wall, Arched Window & Floor -->
+                        <rect width="1000" height="470" fill="url(#studyGlow)" />
+                        <path d="M70 95 Q115 45 160 95 L160 245 L70 245 Z" fill="#0d1526" stroke="#4a3118" stroke-width="5" />
+                        <line x1="115" y1="68" x2="115" y2="245" stroke="#4a3118" stroke-width="3" />
+                        <line x1="70" y1="155" x2="160" y2="155" stroke="#4a3118" stroke-width="3" />
+                        <circle cx="132" cy="112" r="14" fill="#fef08a" opacity="0.7" />
+
+                        <rect y="470" width="1000" height="150" fill="url(#floorWood)" />
+                        <line x1="0" y1="470" x2="1000" y2="470" stroke="#784f2b" stroke-width="3" />
+                        <line x1="0" y1="515" x2="1000" y2="515" stroke="#3b2514" stroke-width="1.5" />
+                        <line x1="0" y1="565" x2="1000" y2="565" stroke="#3b2514" stroke-width="1.5" />
+
+                        <!-- Wainscoting -->
+                        <rect x="35" y="345" width="930" height="125" fill="#21150d" stroke="#472d1b" stroke-width="2" />
+
+                        <!-- CLUE #1: CANDELABRA (Left-Center) -->
+                        <g class="hotspot" onclick="window.inspectClue('r1c1')" role="button" tabindex="0">
+                            <rect x="135" y="180" width="110" height="170" fill="transparent" />
+                            <ellipse cx="190" cy="346" rx="38" ry="9" fill="url(#goldTrim)" />
+                            <rect x="184" y="242" width="12" height="102" fill="url(#goldTrim)" />
+                            <path d="M148 246 Q190 284 232 246" fill="none" stroke="url(#goldTrim)" stroke-width="6" stroke-linecap="round" />
+                            <rect x="142" y="218" width="12" height="28" rx="2" fill="#fef3c7" />
+                            <ellipse cx="148" cy="211" rx="6" ry="9" fill="#fbbf24" />
+                            <rect x="184" y="208" width="12" height="34" rx="2" fill="#fef3c7" />
+                            <ellipse cx="190" cy="200" rx="7" ry="10" fill="#fde047" />
+                            <rect x="226" y="218" width="12" height="28" rx="2" fill="#fef3c7" />
+                            <ellipse cx="232" cy="211" rx="6" ry="9" fill="#fbbf24" />
+                            <g class="hotspot-tag">
+                                <rect x="148" y="156" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="190" y="171" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #1</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #2: BOOKSHELF (Upper Center-Left) -->
+                        <g class="hotspot" onclick="window.inspectClue('r1c2')" role="button" tabindex="0">
+                            <rect x="285" y="92" width="215" height="192" fill="transparent" />
+                            <rect x="290" y="96" width="205" height="184" rx="8" fill="#291a10" stroke="#784f2b" stroke-width="4" />
+                            <line x1="290" y1="158" x2="495" y2="158" stroke="#784f2b" stroke-width="4" />
+                            <line x1="290" y1="220" x2="495" y2="220" stroke="#784f2b" stroke-width="4" />
+                            <rect x="306" y="114" width="16" height="42" rx="2" fill="#e11d48" />
+                            <rect x="326" y="120" width="16" height="36" rx="2" fill="#2563eb" />
+                            <rect x="346" y="112" width="16" height="44" rx="2" fill="#e11d48" />
+                            <rect x="366" y="118" width="16" height="38" rx="2" fill="#16a34a" />
+                            <rect x="386" y="116" width="16" height="40" rx="2" fill="#d97706" />
+                            <rect x="312" y="176" width="16" height="42" rx="2" fill="#e11d48" />
+                            <rect x="332" y="182" width="16" height="36" rx="2" fill="#2563eb" />
+                            <rect x="352" y="180" width="16" height="38" rx="2" fill="#16a34a" />
+                            <rect x="306" y="236" width="16" height="42" rx="2" fill="#e11d48" />
+                            <rect x="326" y="240" width="16" height="38" rx="2" fill="#16a34a" />
+                            <g class="hotspot-tag">
+                                <rect x="350" y="68" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="392" y="83" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #2</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #3: GRANDFATHER CLOCK (Upper Right) -->
+                        <g class="hotspot" onclick="window.inspectClue('r1c3')" role="button" tabindex="0">
+                            <rect x="555" y="72" width="115" height="280" fill="transparent" />
+                            <path d="M565 92 Q612 64 660 92 L660 346 L565 346 Z" fill="#3b2414" stroke="url(#goldTrim)" stroke-width="4" />
+                            <circle cx="612" cy="134" r="33" fill="#fef9c3" stroke="url(#goldTrim)" stroke-width="3.5" />
+                            <line x1="612" y1="134" x2="630" y2="120" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
+                            <line x1="612" y1="134" x2="612" y2="110" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />
+                            <rect x="602" y="180" width="20" height="126" rx="4" fill="#170f09" />
+                            <circle cx="612" cy="282" r="12" fill="url(#goldTrim)" />
+                            <g class="hotspot-tag">
+                                <rect x="570" y="44" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="612" y="59" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #3</text>
+                            </g>
+                        </g>
+
+                        <!-- DESK & CLUE #4: PARCHMENT (Center-Bottom) -->
+                        <rect x="305" y="378" width="330" height="126" rx="10" fill="#3d2616" stroke="#784f2b" stroke-width="3" />
+                        <rect x="325" y="504" width="24" height="68" rx="3" fill="#24150c" />
+                        <rect x="591" y="504" width="24" height="68" rx="3" fill="#24150c" />
+
+                        <g class="hotspot" onclick="window.inspectClue('r1c4')" role="button" tabindex="0">
+                            <rect x="385" y="344" width="130" height="64" fill="transparent" />
+                            <polygon points="398,358 498,354 506,396 392,399" fill="#f5e6c4" stroke="#b48a3c" stroke-width="2.5" />
+                            <line x1="408" y1="369" x2="486" y2="367" stroke="#785130" stroke-width="2" />
+                            <line x1="408" y1="380" x2="476" y2="378" stroke="#785130" stroke-width="2" />
+                            <g class="hotspot-tag">
+                                <rect x="408" y="320" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="450" y="335" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #4</text>
+                            </g>
+                        </g>
+
+                        <!-- EXIT DOOR + PADLOCK (Right) -->
+                        <g class="padlock-hotspot" onclick="window.openLockModal()" role="button" tabindex="0">
+                            <rect x="765" y="150" width="155" height="325" fill="transparent" />
+                            <rect x="775" y="160" width="135" height="310" rx="8" fill="#291b12" stroke="url(#goldTrim)" stroke-width="5" />
+                            <rect x="796" y="184" width="93" height="112" rx="5" fill="#180f0a" stroke="#5c3d24" stroke-width="2.5" />
+                            <rect x="796" y="316" width="93" height="130" rx="5" fill="#180f0a" stroke="#5c3d24" stroke-width="2.5" />
+                            <path d="M876 310 v-12 a10 10 0 0 1 20 0 v12" fill="none" stroke="#e2e8f0" stroke-width="4" />
+                            <rect x="870" y="310" width="32" height="28" rx="6" fill="#f59e0b" stroke="#78350f" stroke-width="2" />
+                            <circle cx="886" cy="323" r="4" fill="#1e293b" />
+                            <g class="hotspot-tag">
+                                <rect x="795" y="128" width="96" height="22" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+                                <text x="843" y="143" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="bold">🔒 Padlock</text>
+                            </g>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 2,
+                badge: "Chamber II of IV",
+                title: "The Alchemist's Lab",
+                code: "7694",
+                clues: [
+                    {
+                        id: "r2c1",
+                        icon: "🧪",
+                        shortName: "Flasks",
+                        title: "Bubbling Potion Rack",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-emerald-200 space-y-1.5">
+                                <div>Start with fifteen flasks on the rack.</div>
+                                <div>Four cracked when the shelf tilted.</div>
+                                <div>Two boiled away into smoke.</div>
+                                <div>You mixed two fresh flasks of green tonic, then spilled four.</div>
+                                <div class="text-amber-300 font-bold pt-1">How many intact flasks are left?</div>
+                            </div>
+                        `,
+                        description: "Keep track of every addition and subtraction from fifteen flasks to find the exact number remaining."
+                    },
+                    {
+                        id: "r2c2",
+                        icon: "⚖️",
+                        shortName: "Balance",
+                        title: "The Brass Scale",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>Left pan holds a 48 oz silver bar.</div>
+                                <div>Right pan uses eight-ounce weights.</div>
+                                <div class="text-amber-300 font-bold pt-1">How many eight-ounce weights balance the bar?</div>
+                            </div>
+                        `,
+                        description: "Both pans must weigh the exact same amount in ounces. Divide the total weight on the left by each weight's size."
+                    },
+                    {
+                        id: "r2c3",
+                        icon: "🔮",
+                        shortName: "Crystal Orb",
+                        title: "The Aether Sphere",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-purple-200 space-y-1.5">
+                                <div>Inside the orb are three glowing rings.</div>
+                                <div>Each ring holds four bright sparks.</div>
+                                <div class="text-amber-300 font-bold pt-1">Total bright sparks, minus three dim ones = ?</div>
+                            </div>
+                        `,
+                        description: "Multiply the rings by the sparks per ring first, then subtract the three dim sparks."
+                    },
+                    {
+                        id: "r2c4",
+                        icon: "⚗️",
+                        shortName: "Formula",
+                        title: "Chalkboard Formula",
+                        visualHTML: `
+                            <div class="font-mono-code text-xl font-bold text-sky-300 mb-2">
+                                Fe<sub>12</sub> S<sub>16</sub> O<sub>20</sub>
+                            </div>
+                            <div class="font-mono-code text-xs sm:text-sm text-slate-200">
+                                Take the S subscript, then divide by four.
+                            </div>
+                        `,
+                        description: "Find the number attached to S (not Fe or O), then divide that number by four."
+                    }
+                ],
+                renderSVG: (discovered) => `
+                    <svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <radialGradient id="labGlow" cx="50%" cy="38%" r="68%">
+                                <stop offset="0%" stop-color="#164e45" />
+                                <stop offset="65%" stop-color="#0a191c" />
+                                <stop offset="100%" stop-color="#04090b" />
+                            </radialGradient>
+                        </defs>
+                        <rect width="1000" height="475" fill="url(#labGlow)" />
+                        <rect y="475" width="1000" height="145" fill="#0f1c20" />
+                        <line x1="0" y1="475" x2="1000" y2="475" stroke="#2dd4bf" stroke-width="2" opacity="0.45" />
+
+                        <!-- CLUE #1: POTION RACK -->
+                        <g class="hotspot" onclick="window.inspectClue('r2c1')" role="button" tabindex="0">
+                            <rect x="110" y="115" width="210" height="145" fill="transparent" />
+                            <rect x="115" y="128" width="200" height="14" rx="5" fill="#334155" />
+                            <rect x="115" y="210" width="200" height="14" rx="5" fill="#334155" />
+                            <circle cx="150" cy="188" r="19" fill="#10b981" opacity="0.9" />
+                            <rect x="144" y="152" width="12" height="19" fill="#cbd5e1" />
+                            <circle cx="205" cy="188" r="19" fill="#38bdf8" opacity="0.9" />
+                            <rect x="199" y="152" width="12" height="19" fill="#cbd5e1" />
+                            <circle cx="260" cy="188" r="19" fill="#a855f7" opacity="0.9" />
+                            <rect x="254" y="152" width="12" height="19" fill="#cbd5e1" />
+                            <g class="hotspot-tag">
+                                <rect x="173" y="86" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="215" y="101" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #1</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #2: BRASS SCALE -->
+                        <g class="hotspot" onclick="window.inspectClue('r2c2')" role="button" tabindex="0">
+                            <rect x="380" y="172" width="180" height="178" fill="transparent" />
+                            <rect x="464" y="205" width="12" height="130" fill="#eab308" />
+                            <ellipse cx="470" cy="338" rx="46" ry="9" fill="#a16207" />
+                            <line x1="398" y1="225" x2="542" y2="225" stroke="#facc15" stroke-width="5" />
+                            <line x1="405" y1="225" x2="390" y2="275" stroke="#cbd5e1" stroke-width="2" />
+                            <line x1="405" y1="225" x2="420" y2="275" stroke="#cbd5e1" stroke-width="2" />
+                            <ellipse cx="405" cy="278" rx="25" ry="6" fill="#eab308" />
+                            <line x1="535" y1="225" x2="520" y2="275" stroke="#cbd5e1" stroke-width="2" />
+                            <line x1="535" y1="225" x2="550" y2="275" stroke="#cbd5e1" stroke-width="2" />
+                            <ellipse cx="535" cy="278" rx="25" ry="6" fill="#eab308" />
+                            <g class="hotspot-tag">
+                                <rect x="428" y="144" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="470" y="159" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #2</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #3: CRYSTAL ORB -->
+                        <g class="hotspot" onclick="window.inspectClue('r2c3')" role="button" tabindex="0">
+                            <rect x="155" y="342" width="130" height="138" fill="transparent" />
+                            <polygon points="185,465 255,465 240,435 200,435" fill="#475569" />
+                            <circle cx="220" cy="395" r="40" fill="#6366f1" fill-opacity="0.38" stroke="#a5b4fc" stroke-width="3" />
+                            <circle cx="207" cy="385" r="5.5" fill="#fde047" />
+                            <circle cx="235" cy="392" r="5.5" fill="#fde047" />
+                            <circle cx="220" cy="409" r="5.5" fill="#fde047" />
+                            <g class="hotspot-tag">
+                                <rect x="178" y="318" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="220" y="333" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #3</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #4: CHALKBOARD FORMULA -->
+                        <g class="hotspot" onclick="window.inspectClue('r2c4')" role="button" tabindex="0">
+                            <rect x="360" y="368" width="250" height="116" fill="transparent" />
+                            <rect x="370" y="376" width="230" height="100" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="4" />
+                            <text x="485" y="422" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="22" font-weight="bold">Fe12 S16 O20</text>
+                            <text x="485" y="452" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="13">Divide S by 4</text>
+                            <g class="hotspot-tag">
+                                <rect x="443" y="344" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="485" y="359" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #4</text>
+                            </g>
+                        </g>
+
+                        <!-- EXIT DOOR + PADLOCK -->
+                        <g class="padlock-hotspot" onclick="window.openLockModal()" role="button" tabindex="0">
+                            <rect x="765" y="150" width="155" height="325" fill="transparent" />
+                            <rect x="775" y="160" width="135" height="315" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="4" />
+                            <rect x="798" y="188" width="89" height="255" rx="5" fill="#0f172a" stroke="#334155" stroke-width="2.5" />
+                            <path d="M876 315 v-12 a10 10 0 0 1 20 0 v12" fill="none" stroke="#cbd5e1" stroke-width="4" />
+                            <rect x="870" y="315" width="32" height="28" rx="6" fill="#38bdf8" stroke="#0369a1" stroke-width="2" />
+                            <circle cx="886" cy="328" r="4" fill="#0f172a" />
+                            <g class="hotspot-tag">
+                                <rect x="795" y="128" width="96" height="22" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+                                <text x="843" y="143" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="bold">🔒 Padlock</text>
+                            </g>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 3,
+                badge: "Chamber III of IV",
+                title: "The Clockwork Observatory",
+                code: "5948",
+                clues: [
+                    {
+                        id: "r3c1",
+                        icon: "🔭",
+                        shortName: "Telescope",
+                        title: "Star Sector Count",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-sky-200 space-y-1.5">
+                                <div>You spot eighteen stars through the lens.</div>
+                                <div>Seven drift behind a thick cloud.</div>
+                                <div>Six more fade out as dawn begins.</div>
+                                <div class="text-amber-300 font-bold pt-1">How many stars remain visible?</div>
+                            </div>
+                        `,
+                        description: "Subtract both the clouded stars and the faded dawn stars from eighteen."
+                    },
+                    {
+                        id: "r3c2",
+                        icon: "🌙",
+                        shortName: "Orrery",
+                        title: "Orbiting Moons",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>A planet starts with six moons.</div>
+                                <div>Five captured moons join its orbit.</div>
+                                <div>Two moons collide and break apart.</div>
+                                <div class="text-amber-300 font-bold pt-1">How many moons are left in orbit?</div>
+                            </div>
+                        `,
+                        description: "Add the five captured moons to six, then subtract the two that broke apart."
+                    },
+                    {
+                        id: "r3c3",
+                        icon: "⚙️",
+                        shortName: "Gear Wheel",
+                        title: "Escapement Teeth",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>The brass wheel has thirty-six teeth.</div>
+                                <div>Each turn advances by nine teeth.</div>
+                                <div class="text-amber-300 font-bold pt-1">How many full turns equal thirty-six teeth?</div>
+                            </div>
+                        `,
+                        description: "Divide thirty-six teeth by nine teeth per turn."
+                    },
+                    {
+                        id: "r3c4",
+                        icon: "🗺️",
+                        shortName: "Star Chart",
+                        title: "Beacon Sequence",
+                        visualHTML: `
+                            <div class="font-mono-code text-lg sm:text-xl font-bold text-indigo-300 tracking-wider mb-2">
+                                2, 4, 6, [ ? ]
+                            </div>
+                            <div class="font-mono-code text-xs sm:text-sm text-slate-200">
+                                Find the next number in the pattern, then double it.
+                            </div>
+                        `,
+                        description: "First find the missing number after 2, 4, 6—then double that number to get the final digit."
+                    }
+                ],
+                renderSVG: (discovered) => `
+                    <svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <radialGradient id="obsGlow" cx="50%" cy="32%" r="70%">
+                                <stop offset="0%" stop-color="#1e3a8a" />
+                                <stop offset="65%" stop-color="#090d1e" />
+                                <stop offset="100%" stop-color="#040610" />
+                            </radialGradient>
+                        </defs>
+                        <rect width="1000" height="475" fill="url(#obsGlow)" />
+                        <rect y="475" width="1000" height="145" fill="#0f172a" />
+                        <line x1="0" y1="475" x2="1000" y2="475" stroke="#6366f1" stroke-width="2" opacity="0.45" />
+                        <circle cx="110" cy="80" r="2.2" fill="#e2e8f0" />
+                        <circle cx="270" cy="65" r="2.8" fill="#fde047" />
+                        <circle cx="440" cy="95" r="2.2" fill="#e2e8f0" />
+                        <circle cx="620" cy="70" r="2.8" fill="#93c5fd" />
+                        <circle cx="720" cy="105" r="2" fill="#fde047" />
+
+                        <!-- CLUE #1: TELESCOPE -->
+                        <g class="hotspot" onclick="window.inspectClue('r3c1')" role="button" tabindex="0">
+                            <rect x="130" y="185" width="180" height="285" fill="transparent" />
+                            <line x1="210" y1="315" x2="155" y2="470" stroke="#94a3b8" stroke-width="6" />
+                            <line x1="210" y1="315" x2="265" y2="470" stroke="#94a3b8" stroke-width="6" />
+                            <line x1="210" y1="315" x2="210" y2="470" stroke="#cbd5e1" stroke-width="6" />
+                            <polygon points="145,250 295,202 302,226 152,274" fill="#d97706" stroke="#fbbf24" stroke-width="2.5" />
+                            <g class="hotspot-tag">
+                                <rect x="180" y="160" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="222" y="175" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #1</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #2: ORRERY -->
+                        <g class="hotspot" onclick="window.inspectClue('r3c2')" role="button" tabindex="0">
+                            <rect x="370" y="158" width="170" height="172" fill="transparent" />
+                            <circle cx="455" cy="245" r="58" fill="none" stroke="#818cf8" stroke-width="2" stroke-dasharray="6 4" />
+                            <circle cx="455" cy="245" r="23" fill="#f59e0b" />
+                            <circle cx="513" cy="245" r="8.5" fill="#38bdf8" />
+                            <circle cx="455" cy="187" r="6.5" fill="#c084fc" />
+                            <g class="hotspot-tag">
+                                <rect x="413" y="130" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="455" y="145" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #2</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #3: CHRONO GEAR -->
+                        <g class="hotspot" onclick="window.inspectClue('r3c3')" role="button" tabindex="0">
+                            <rect x="365" y="352" width="120" height="123" fill="transparent" />
+                            <circle cx="425" cy="415" r="37" fill="#92400e" stroke="#fbbf24" stroke-width="4.5" stroke-dasharray="9 6" />
+                            <circle cx="425" cy="415" r="14" fill="#1e293b" stroke="#fbbf24" stroke-width="3" />
+                            <g class="hotspot-tag">
+                                <rect x="383" y="324" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="425" y="339" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #3</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #4: STAR CHART -->
+                        <g class="hotspot" onclick="window.inspectClue('r3c4')" role="button" tabindex="0">
+                            <rect x="525" y="362" width="160" height="113" fill="transparent" />
+                            <rect x="535" y="370" width="140" height="96" rx="8" fill="#1e1b4b" stroke="#818cf8" stroke-width="3" />
+                            <text x="605" y="424" text-anchor="middle" fill="#e0e7ff" font-family="monospace" font-size="18" font-weight="bold">2, 4, 6, [ ? ]</text>
+                            <g class="hotspot-tag">
+                                <rect x="563" y="338" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="605" y="353" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #4</text>
+                            </g>
+                        </g>
+
+                        <!-- EXIT DOOR + PADLOCK -->
+                        <g class="padlock-hotspot" onclick="window.openLockModal()" role="button" tabindex="0">
+                            <rect x="765" y="150" width="155" height="325" fill="transparent" />
+                            <rect x="775" y="160" width="135" height="315" rx="8" fill="#1e1b4b" stroke="#818cf8" stroke-width="4" />
+                            <rect x="798" y="188" width="89" height="255" rx="5" fill="#0f172a" stroke="#4338ca" stroke-width="2.5" />
+                            <path d="M876 315 v-12 a10 10 0 0 1 20 0 v12" fill="none" stroke="#cbd5e1" stroke-width="4" />
+                            <rect x="870" y="315" width="32" height="28" rx="6" fill="#fbbf24" stroke="#92400e" stroke-width="2" />
+                            <circle cx="886" cy="328" r="4" fill="#0f172a" />
+                            <g class="hotspot-tag">
+                                <rect x="795" y="128" width="96" height="22" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+                                <text x="843" y="143" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="bold">🔒 Padlock</text>
+                            </g>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 4,
+                badge: "Chamber IV of IV — Final Lock",
+                title: "The Subterranean Vault",
+                code: "9376",
+                clues: [
+                    {
+                        id: "r4c1",
+                        icon: "🔷",
+                        shortName: "Vault Emblem",
+                        title: "Polygon Sum",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>A pentagon has five sides.</div>
+                                <div>A hexagon has six sides.</div>
+                                <div class="text-amber-300 font-bold pt-1">Add their sides together, then subtract two.</div>
+                            </div>
+                        `,
+                        description: "Five plus six equals eleven sides in total; subtract two to get the first digit of the final vault lock."
+                    },
+                    {
+                        id: "r4c2",
+                        icon: "⏳",
+                        shortName: "Hourglass",
+                        title: "Sand Fraction",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>The hourglass holds twelve minutes of sand.</div>
+                                <div>Three-quarters of the time has already run out.</div>
+                                <div class="text-amber-300 font-bold pt-1">How many minutes remain?</div>
+                            </div>
+                        `,
+                        description: "Find three-quarters of twelve minutes (that's nine minutes gone), then subtract from twelve to see how many minutes are left."
+                    },
+                    {
+                        id: "r4c3",
+                        icon: "🧭",
+                        shortName: "Compass",
+                        title: "Bearing Calculation",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-emerald-200 space-y-1.5">
+                                <div>Start at three, multiply by four,</div>
+                                <div>then subtract five.</div>
+                            </div>
+                        `,
+                        description: "Follow the steps in order: (3 × 4) − 5."
+                    },
+                    {
+                        id: "r4c4",
+                        icon: "🗝️",
+                        shortName: "Vault Keys",
+                        title: "Final Key Count",
+                        visualHTML: `
+                            <div class="font-mono-code text-xs sm:text-sm text-amber-200 space-y-1.5">
+                                <div>There are three boxes with four keys each.</div>
+                                <div>Half of those keys are rusty decoys that do not fit.</div>
+                                <div class="text-amber-300 font-bold pt-1">How many working keys remain?</div>
+                            </div>
+                        `,
+                        description: "Three times four equals twelve keys total; half of twelve are rusty decoys, leaving how many working keys?"
+                    }
+                ],
+                renderSVG: (discovered) => `
+                    <svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <radialGradient id="vaultGlow" cx="50%" cy="38%" r="70%">
+                                <stop offset="0%" stop-color="#4c1d95" />
+                                <stop offset="65%" stop-color="#140929" />
+                                <stop offset="100%" stop-color="#06020e" />
+                            </radialGradient>
+                        </defs>
+                        <rect width="1000" height="475" fill="url(#vaultGlow)" />
+                        <rect y="475" width="1000" height="145" fill="#140c26" />
+                        <line x1="0" y1="475" x2="1000" y2="475" stroke="#a855f7" stroke-width="2" opacity="0.45" />
+
+                        <!-- CLUE #1: EMBLEM -->
+                        <g class="hotspot" onclick="window.inspectClue('r4c1')" role="button" tabindex="0">
+                            <rect x="140" y="146" width="130" height="134" fill="transparent" />
+                            <polygon points="200,160 250,194 231,254 169,254 150,194" fill="#311042" stroke="#f59e0b" stroke-width="4" />
+                            <g class="hotspot-tag">
+                                <rect x="158" y="118" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="200" y="133" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #1</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #2: HOURGLASS -->
+                        <g class="hotspot" onclick="window.inspectClue('r4c2')" role="button" tabindex="0">
+                            <rect x="360" y="206" width="120" height="154" fill="transparent" />
+                            <rect x="385" y="220" width="70" height="8" rx="4" fill="#d97706" />
+                            <rect x="385" y="338" width="70" height="8" rx="4" fill="#d97706" />
+                            <polygon points="392,228 448,228 420,283" fill="#fde68a" fill-opacity="0.75" />
+                            <polygon points="420,283 392,338 448,338" fill="#f59e0b" fill-opacity="0.9" />
+                            <g class="hotspot-tag">
+                                <rect x="378" y="178" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="420" y="193" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #2</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #3: COMPASS -->
+                        <g class="hotspot" onclick="window.inspectClue('r4c3')" role="button" tabindex="0">
+                            <rect x="165" y="336" width="130" height="134" fill="transparent" />
+                            <circle cx="225" cy="402" r="44" fill="#1e1b4b" stroke="#fbbf24" stroke-width="3.5" />
+                            <polygon points="225,366 232,402 225,438 218,402" fill="#f87171" />
+                            <polygon points="189,402 225,395 261,402 225,409" fill="#e2e8f0" />
+                            <g class="hotspot-tag">
+                                <rect x="183" y="308" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="225" y="323" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #3</text>
+                            </g>
+                        </g>
+
+                        <!-- CLUE #4: VAULT KEYS -->
+                        <g class="hotspot" onclick="window.inspectClue('r4c4')" role="button" tabindex="0">
+                            <rect x="520" y="232" width="150" height="134" fill="transparent" />
+                            <circle cx="565" cy="295" r="17" fill="none" stroke="#fbbf24" stroke-width="4" />
+                            <line x1="582" y1="295" x2="638" y2="295" stroke="#fbbf24" stroke-width="4" />
+                            <line x1="624" y1="295" x2="624" y2="311" stroke="#fbbf24" stroke-width="4" />
+                            <line x1="636" y1="295" x2="636" y2="311" stroke="#fbbf24" stroke-width="4" />
+                            <g class="hotspot-tag">
+                                <rect x="558" y="204" width="84" height="22" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+                                <text x="600" y="219" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="bold">Clue #4</text>
+                            </g>
+                        </g>
+
+                        <!-- FINAL VAULT DOOR + PADLOCK -->
+                        <g class="padlock-hotspot" onclick="window.openLockModal()" role="button" tabindex="0">
+                            <rect x="765" y="150" width="155" height="325" fill="transparent" />
+                            <rect x="775" y="160" width="135" height="315" rx="12" fill="#2e1065" stroke="#f59e0b" stroke-width="5" />
+                            <circle cx="842" cy="315" r="44" fill="#1e1b4b" stroke="#fbbf24" stroke-width="4" />
+                            <circle cx="842" cy="315" r="10" fill="#fbbf2a" />
+                            <path d="M876 315 v-12 a10 10 0 0 1 20 0 v12" fill="none" stroke="#e2e8f0" stroke-width="4" />
+                            <rect x="870" y="315" width="32" height="28" rx="6" fill="#34d399" stroke="#065f46" stroke-width="2" />
+                            <g class="hotspot-tag">
+                                <rect x="795" y="128" width="96" height="22" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+                                <text x="843" y="143" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="bold">🔒 Padlock</text>
+                            </g>
+                        </g>
+                    </svg>
+                `
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * GAME STATE & TIMER MANAGEMENT
+         * ============================================================================
+         */
+        const state = {
+            currentRoomIdx: 0,
+            discoveredClues: new Set(),
+            timeLeft: BASE_ROOM_TIME,
+            nextRoomBonus: 0,
+            bonusesEarned: 0,
+            hintsUsed: 0,
+            timerInterval: null,
+            pausedForModal: false,
+            dialValues: [0, 0, 0, 0]
+        };
+
+        // DOM References
+        const introOverlay = document.getElementById('intro-overlay');
+        const roomBadge = document.getElementById('room-badge');
+        const roomTitle = document.getElementById('room-title');
+        const roomProgressDots = document.getElementById('room-progress-dots');
+        const roomScene = document.getElementById('room-scene');
+        const topRightClues = document.getElementById('top-right-clues');
+        const clueCounter = document.getElementById('clue-counter');
+        const clueHudHelper = document.getElementById('clue-hud-helper');
+        const timerDisplay = document.getElementById('timer-display');
+        const timerBox = document.getElementById('timer-box');
+        const bonusPill = document.getElementById('bonus-pill');
+
+        const clueModal = document.getElementById('clue-modal');
+        const lockModal = document.getElementById('lock-modal');
+        const lockCard = document.getElementById('lock-card');
+        const lockDials = document.getElementById('lock-dials');
+        const lockFeedback = document.getElementById('lock-feedback');
+        const prizeModal = document.getElementById('prize-modal');
+        const gameoverModal = document.getElementById('gameover-modal');
+        const victoryModal = document.getElementById('victory-modal');
+        const hintModal = document.getElementById('hint-modal');
+
+        function formatTime(sec) {
+            const clamped = Math.max(0, sec);
+            const mins = Math.floor(clamped / 60);
+            const secs = clamped % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function updateTimerVisuals() {
+            timerDisplay.textContent = formatTime(state.timeLeft);
+            timerBox.classList.remove('text-emerald-400', 'text-amber-400', 'text-red-500', 'border-red-500', 'timer-urgent');
+
+            if (state.timeLeft <= 30) {
+                timerBox.classList.add('text-red-500', 'border-red-500', 'timer-urgent');
+            } else if (state.timeLeft <= 60) {
+                timerBox.classList.add('text-amber-400');
+            } else {
+                timerBox.classList.add('text-emerald-400');
+            }
+
+            if (state.nextRoomBonus > 0) {
+                bonusPill.classList.remove('hidden');
+            } else {
+                bonusPill.classList.add('hidden');
+            }
+        }
+
+        function startRoomTimer(initialSeconds) {
+            clearInterval(state.timerInterval);
+            state.timeLeft = initialSeconds;
+            updateTimerVisuals();
+
+            state.timerInterval = setInterval(() => {
+                if (state.pausedForModal) return;
+                state.timeLeft -= 1;
+                updateTimerVisuals();
+
+                if (state.timeLeft <= 0) {
+                    clearInterval(state.timerInterval);
+                    triggerGameOver();
+                }
+            }, 1000);
+        }
+
+        function triggerGameOver() {
+            sound.gameOver();
+            const room = ROOMS[state.currentRoomIdx];
+            document.getElementById('gameover-room-name').textContent = room.title;
+            gameoverModal.classList.remove('hidden');
+            gameoverModal.classList.add('flex');
+        }
+
+        function renderProgressDots() {
+            roomProgressDots.innerHTML = '';
+            ROOMS.forEach((r, idx) => {
+                const dot = document.createElement('span');
+                const isCurrent = idx === state.currentRoomIdx;
+                const isDone = idx < state.currentRoomIdx;
+                dot.className = `w-2.5 h-2.5 rounded-full transition ${
+                    isCurrent ? 'bg-amber-400 ring-2 ring-amber-300/40' :
+                    isDone ? 'bg-emerald-400' : 'bg-slate-700'
+                }`;
+                roomProgressDots.appendChild(dot);
+            });
+        }
+
+        function renderTopRightClues(newlyDiscoveredId = null) {
+            const room = ROOMS[state.currentRoomIdx];
+            topRightClues.innerHTML = '';
+            let foundCount = 0;
+
+            room.clues.forEach((clue, idx) => {
+                const found = state.discoveredClues.has(clue.id);
+                if (found) foundCount++;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+
+                if (found) {
+                    const anim = clue.id === newlyDiscoveredId ? 'clue-badge-enter' : '';
+                    btn.className = `${anim} flex flex-col items-center justify-center p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 transition cursor-pointer`;
+                    btn.title = `Review Clue #${idx + 1}: ${clue.title}`;
+                    btn.innerHTML = `
+                        <span class="text-lg leading-none mb-1">${clue.icon}</span>
+                        <span class="text-[10px] font-mono-code font-bold text-amber-300">#${idx + 1}</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        sound.click();
+                        openClueModal(clue, idx + 1);
+                    });
+                } else {
+                    btn.className = 'flex flex-col items-center justify-center p-2 rounded-xl bg-slate-950/75 border border-dashed border-slate-700 text-slate-600 cursor-default';
+                    btn.disabled = true;
+                    btn.innerHTML = `
+                        <span class="text-sm leading-none mb-1">?</span>
+                        <span class="text-[10px] font-mono-code">#${idx + 1}</span>
+                    `;
+                }
+
+                topRightClues.appendChild(btn);
+            });
+
+            clueCounter.textContent = `${foundCount} / 4`;
+            if (foundCount === 4) {
+                clueHudHelper.textContent = 'All 4 clues found!';
+                clueHudHelper.className = 'text-[11px] text-emerald-400 font-semibold mt-2 text-right';
+            } else {
+                clueHudHelper.textContent = 'Search the chamber.';
+                clueHudHelper.className = 'text-[11px] text-slate-400 mt-2 text-right';
+            }
+        }
+
+        function loadRoom(roomIdx, customStartSeconds = null) {
+            state.currentRoomIdx = roomIdx;
+            state.discoveredClues.clear();
+            state.dialValues = [0, 0, 0, 0];
+            state.pausedForModal = false;
+
+            const room = ROOMS[roomIdx];
+            roomBadge.textContent = room.badge;
+            roomTitle.textContent = room.title;
+            renderProgressDots();
+            renderTopRightClues(null);
+            roomScene.innerHTML = room.renderSVG(state.discoveredClues);
+
+            const startSecs = customStartSeconds !== null
+                ? customStartSeconds
+                : (BASE_ROOM_TIME + state.nextRoomBonus);
+            state.nextRoomBonus = 0;
+            startRoomTimer(startSecs);
+        }
+
+        window.inspectClue = function(clueId) {
+            const room = ROOMS[state.currentRoomIdx];
+            const idx = room.clues.findIndex(c => c.id === clueId);
+            if (idx === -1) return;
+
+            const clue = room.clues[idx];
+            const isNew = !state.discoveredClues.has(clueId);
+
+            if (isNew) {
+                state.discoveredClues.add(clueId);
+                sound.clueFound();
+                roomScene.innerHTML = room.renderSVG(state.discoveredClues);
+                renderTopRightClues(clueId);
+            } else {
+                sound.click();
+            }
+
+            openClueModal(clue, idx + 1);
+        };
+
+        function openClueModal(clue, slotNumber) {
+            document.getElementById('modal-clue-icon').textContent = clue.icon;
+            document.getElementById('modal-clue-slot').textContent = `Clue #${slotNumber}`;
+            document.getElementById('modal-clue-title').textContent = clue.title;
+            document.getElementById('modal-clue-visual').innerHTML = clue.visualHTML;
+            document.getElementById('modal-clue-desc').textContent = clue.description;
+
+            clueModal.classList.remove('hidden');
+            clueModal.classList.add('flex');
+        }
+
+        function closeClueModal() {
+            sound.click();
+            clueModal.classList.add('hidden');
+            clueModal.classList.remove('flex');
+        }
+
+        /**
+         * ============================================================================
+         * PADLOCK & PRIZE MODAL LOGIC
+         * ============================================================================
+         */
+        function renderDials() {
+            lockDials.innerHTML = '';
+            state.dialValues.forEach((val, idx) => {
+                const col = document.createElement('div');
+                col.className = 'flex flex-col items-center gap-1.5 bg-slate-950/90 border border-slate-800 rounded-2xl p-2';
+                col.innerHTML = `
+                    <span class="text-[10px] font-mono-code text-slate-400">Clue #${idx + 1}</span>
+                    <button type="button" data-dial="${idx}" data-dir="1" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs cursor-pointer">▲</button>
+                    <div class="font-mono-code text-2xl font-extrabold text-white py-1">${val}</div>
+                    <button type="button" data-dial="${idx}" data-dir="-1" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs cursor-pointer">▼</button>
+                `;
+                lockDials.appendChild(col);
+            });
+
+            lockDials.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sound.click();
+                    const dIdx = Number(btn.dataset.dial);
+                    const dir = Number(btn.dataset.dir);
+                    state.dialValues[dIdx] = (state.dialValues[dIdx] + dir + 10) % 10;
+                    renderDials();
+                });
+            });
+        }
+
+        window.openLockModal = function() {
+            sound.click();
+            lockFeedback.textContent = '';
+            renderDials();
+            lockModal.classList.remove('hidden');
+            lockModal.classList.add('flex');
+        };
+
+        function closeLockModal() {
+            sound.click();
+            lockModal.classList.add('hidden');
+            lockModal.classList.remove('flex');
+        }
+
+        function checkPadlockCode() {
+            const entered = state.dialValues.join('');
+            const room = ROOMS[state.currentRoomIdx];
+
+            if (entered === room.code) {
+                sound.unlock();
+                clearInterval(state.timerInterval);
+                lockModal.classList.add('hidden');
+                lockModal.classList.remove('flex');
+
+                const earnedBonus = state.timeLeft > SPEED_BONUS_THRESHOLD;
+                if (earnedBonus) {
+                    state.nextRoomBonus = SPEED_BONUS_SECONDS;
+                    state.bonusesEarned += 1;
+                    document.getElementById('prize-bonus-banner').textContent = '⚡ Under 1 Minute! +30s Next Room';
+                } else {
+                    state.nextRoomBonus = 0;
+                    document.getElementById('prize-bonus-banner').textContent = 'Door Unlocked!';
+                }
+
+                document.getElementById('prize-modal-title').textContent = `${room.title} Unlocked!`;
+                document.getElementById('next-room-btn').textContent =
+                    state.currentRoomIdx < ROOMS.length - 1
+                        ? 'Continue to Next Chamber →'
+                        : 'Finish Escape Room 🏆';
+
+                prizeModal.classList.remove('hidden');
+                prizeModal.classList.add('flex');
+            } else {
+                sound.error();
+                lockFeedback.textContent = 'Incorrect code—double-check Clues #1 to #4!';
+                lockCard.classList.remove('shake-error');
+                void lockCard.offsetWidth;
+                lockCard.classList.add('shake-error');
+            }
+        }
+
+        function advanceAfterPrize() {
+            sound.click();
+            prizeModal.classList.add('hidden');
+            prizeModal.classList.remove('flex');
+
+            if (state.currentRoomIdx < ROOMS.length - 1) {
+                loadRoom(state.currentRoomIdx + 1);
+            } else {
+                document.getElementById('stat-bonuses').textContent = String(state.bonusesEarned);
+                document.getElementById('stat-hints').textContent = String(state.hintsUsed);
+                victoryModal.classList.remove('hidden');
+                victoryModal.classList.add('flex');
+            }
+        }
+
+        function openHintModal() {
+            sound.click();
+            state.hintsUsed += 1;
+            const room = ROOMS[state.currentRoomIdx];
+            const missingIdx = room.clues.findIndex(c => !state.discoveredClues.has(c.id));
+
+            let msg = '';
+            if (missingIdx !== -1) {
+                msg = `You haven't checked Clue #${missingIdx + 1} (${room.clues[missingIdx].shortName}) yet. Look for glowing spots in the room!`;
+            } else {
+                msg = `You have all 4 clues in the top-right corner! Click each one to re-read every step carefully before entering the 4-digit padlock.`;
+            }
+
+            document.getElementById('hint-modal-text').textContent = msg;
+            hintModal.classList.remove('hidden');
+            hintModal.classList.add('flex');
+        }
+
+        function closeHintModal() {
+            sound.click();
+            hintModal.classList.add('hidden');
+            hintModal.classList.remove('flex');
+        }
+
+        // Event Listeners
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            sound.click();
+            introOverlay.classList.add('hidden');
+            state.bonusesEarned = 0;
+            state.hintsUsed = 0;
+            state.nextRoomBonus = 0;
+            loadRoom(0, BASE_ROOM_TIME);
+        });
+
+        document.getElementById('confirm-clue-btn').addEventListener('click', closeClueModal);
+        document.getElementById('close-clue-x').addEventListener('click', closeClueModal);
+        document.getElementById('open-lock-btn').addEventListener('click', window.openLockModal);
+        document.getElementById('close-lock-btn').addEventListener('click', closeLockModal);
+        document.getElementById('submit-lock-btn').addEventListener('click', checkPadlockCode);
+        document.getElementById('next-room-btn').addEventListener('click', advanceAfterPrize);
+        document.getElementById('hint-btn').addEventListener('click', openHintModal);
+        document.getElementById('close-hint-btn').addEventListener('click', closeHintModal);
+
+        document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+            sound.muted = !sound.muted;
+            e.currentTarget.textContent = sound.muted ? '🔇' : '🔊';
+        });
+
+        document.getElementById('retry-room-btn').addEventListener('click', () => {
+            sound.click();
+            gameoverModal.classList.add('hidden');
+            gameoverModal.classList.remove('flex');
+            loadRoom(state.currentRoomIdx, BASE_ROOM_TIME);
+        });
+
+        document.getElementById('restart-all-btn').addEventListener('click', () => {
+            sound.click();
+            gameoverModal.classList.add('hidden');
+            gameoverModal.classList.remove('flex');
+            state.bonusesEarned = 0;
+            state.hintsUsed = 0;
+            state.nextRoomBonus = 0;
+            loadRoom(0, BASE_ROOM_TIME);
+        });
+
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+            sound.click();
+            victoryModal.classList.add('hidden');
+            victoryModal.classList.remove('flex');
+            state.bonusesEarned = 0;
+            state.hintsUsed = 0;
+            state.nextRoomBonus = 0;
+            loadRoom(0, BASE_ROOM_TIME);
+        });
+
+        // Initial preview render before clicking start
+        renderProgressDots();
+        renderTopRightClues(null);
+        roomScene.innerHTML = ROOMS[0].renderSVG(state.discoveredClues);
+        updateTimerVisuals();
+        })();
+    </script>
+</body>
+</html>
